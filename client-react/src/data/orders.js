@@ -1,0 +1,42 @@
+export const mockOrders = [
+  {
+    id: "WOT-1042",
+    date: "25 November 2024",
+    customerName: "Emma Wilson",
+    customerEmail: "emma.wilson@example.com",
+    items: [
+      {
+        id: "prod_001",
+        name: "Scallop shell dish",
+        category: "Ceramic",
+        finish: "Soft ivory",
+        price: 28.0,
+        quantity: 1,
+        image: "/images/product-1.jpg",
+      },
+      {
+        id: "prod_002",
+        name: "Sea-glass bud vase",
+        category: "Glass",
+        finish: "Ocean green",
+        price: 42.0,
+        quantity: 1,
+        image: "/images/product-2.jpg",
+      },
+    ],
+    subtotal: 70.0,
+    shipping: 6.0,
+    tax: 5.6,
+    total: 81.6,
+    status: "Confirmed",
+    shippingAddress: {
+      name: "Emma Wilson",
+      street: "128 Seabreeze Avenue, Apt 4",
+      cityStateZip: "San Francisco, CA 94122",
+      country: "United States",
+    },
+    shippingMethod: "Standard delivery",
+    estimatedDelivery: "30 Nov - 3 Dec 2024",
+    paymentLast4: "4242",
+  },
+];

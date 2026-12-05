@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap');
+
+@theme {
+  --font-serif: "DM Serif Display", serif;
+  --color-oceanic-cream: #F9F7F2;
+  --color-oceanic-teal: #173F40;
+  --color-oceanic-sage: #E2EBE9;
+}
+
+body {
+  background-color: var(--color-oceanic-cream);
+  color: var(--color-oceanic-teal);
+}
