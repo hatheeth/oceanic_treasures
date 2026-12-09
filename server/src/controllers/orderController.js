@@ -100,20 +100,84 @@ export async function myOrders(req, res) {
   res.json(await Order.find({ user: req.user._id }).sort({ createdAt: -1 }));
 }
 
+const ownsOrder = (req, order) => !!req.user && !!order.user && order.user.equals(req.user._id);
+const justPlaced = (req, order) => verifyToken(req.cookies?.[ORDER_COOKIE])?.oid === order.id;
+
+// "WOT-1042", "#1042" and "1042" all work
+const normalizeOrderId = (input) => {
+  const digits = /(\d{3,8})/.exec(str(input, 30))?.[1];
+  return digits ? `WOT-${digits}` : '';
+};
+
+// What a guest may see after proving the order number + email: no street address, no payment details
+function publicOrder(order) {
+  const o = order.toJSON();
+  return {
+    id: o.id, date: o.date, createdAt: o.createdAt, status: o.status, canCancel: o.canCancel,
+    items: o.items, subtotal: o.subtotal, shipping: o.shipping, tax: o.tax, total: o.total,
+    shippingMethod: o.shippingMethod, estimatedDelivery: o.estimatedDelivery,
+    shippingAddress: { cityStateZip: o.shippingAddress?.cityStateZip, country: o.shippingAddress?.country },
+  };
+}
+
 export async function getOrder(req, res) {
   const order = await Order.findOne({ id: str(req.params.id, 20) });
-  const isAdmin = req.user?.role === 'admin';
-  const isOwner = !!req.user && !!order?.user && order.user.equals(req.user._id);
-  const justPlaced = verifyToken(req.cookies?.[ORDER_COOKIE])?.oid === order?.id;
+  const allowed = order && (req.user?.role === 'admin' || ownsOrder(req, order) || justPlaced(req, order));
   // 404 (not 403) so order numbers can't be probed
-  if (!order || !(isAdmin || isOwner || justPlaced)) throw new HttpError(404, 'Order not found');
+  if (!allowed) throw new HttpError(404, 'Order not found');
   res.json(order);
+}
+
+// Guest lookup: order number + the email used at checkout. Every failure gets the same answer.
+export async function lookupOrder(req, res) {
+  const order = await Order.findOne({ id: normalizeOrderId(req.body?.orderId) });
+  const email = str(req.body?.email, 254).toLowerCase();
+  if (!order || !email || order.customerEmail !== email) {
+    throw new HttpError(404, "We couldn't find an order matching those details");
+  }
+  res.json(publicOrder(order));
+}
+
+// Flip the status first (atomic, so a double click can't restock twice), then put the stock back
+async function cancelAndRestock(orderId, allowedFrom) {
+  const order = await Order.findOneAndUpdate(
+    { id: orderId, status: { $in: allowedFrom } },
+    { status: 'Cancelled', cancelledAt: new Date() },
+    { new: true }
+  );
+  if (!order) return null;
+  await Promise.all(order.items.map((i) => release(i.id, i.quantity)));
+  return order;
+}
+
+export async function cancelOrder(req, res) {
+  const order = await Order.findOne({ id: normalizeOrderId(req.params.id) });
+  const email = str(req.body?.email, 254).toLowerCase();
+  const full = order && (req.user?.role === 'admin' || ownsOrder(req, order) || justPlaced(req, order));
+  const byEmail = order && !!email && order.customerEmail === email;
+  if (!full && !byEmail) throw new HttpError(404, 'Order not found');
+  if (order.status === 'Cancelled') throw new HttpError(409, 'This order has already been cancelled');
+
+  const cancelled = await cancelAndRestock(order.id, ['Confirmed']);
+  if (!cancelled) {
+    throw new HttpError(409, "This order is already being prepared, so it can't be cancelled online. Please contact us.");
+  }
+  res.json(full ? cancelled : publicOrder(cancelled));
 }
 
 export async function updateStatus(req, res) {
   const status = req.body?.status;
   if (!STATUSES.includes(status)) throw new HttpError(400, `Status must be one of: ${STATUSES.join(', ')}`);
-  const order = await Order.findOneAndUpdate({ id: req.params.id }, { status }, { new: true });
+  const order = await Order.findOne({ id: req.params.id });
   if (!order) throw new HttpError(404, 'Order not found');
-  res.json(order);
+  if (order.status === 'Cancelled') throw new HttpError(409, "Cancelled orders can't be changed");
+
+  if (status === 'Cancelled') {
+    // Admin may cancel until the parcel is on its way; the stock goes back on the shelf
+    const cancelled = await cancelAndRestock(order.id, ['Confirmed', 'Preparing']);
+    if (!cancelled) throw new HttpError(409, "Orders that are on their way can't be cancelled here");
+    return res.json(cancelled);
+  }
+  order.status = status;
+  res.json(await order.save());
 }

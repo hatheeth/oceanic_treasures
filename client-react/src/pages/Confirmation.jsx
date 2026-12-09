@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { api } from "../lib/api";
+import CancelOrderButton from "../components/orders/CancelOrderButton"; // CHANGED
 
 // Helper to format ISO date → "25 November 2024"
 const formatDate = (iso) => {
@@ -30,18 +31,23 @@ export default function Confirmation() {
     return (
       <div className="max-w-7xl mx-auto px-6 py-24 text-center min-h-[60vh]">
         <h1 className="text-3xl font-serif text-[#173F40] mb-4">Order not found</h1>
-        <p className="text-sm text-gray-500 mb-6">We couldn't find that order. It may have been placed with a different email.</p>
+        <p className="text-sm text-gray-500 mb-6">
+          We couldn't find that order. You can look it up with your order number and email.
+        </p>
+       
+        <Link to="/orders/lookup" className="text-[#173F40] underline hover:text-teal-700 mr-6">Track an order</Link>
         <Link to="/" className="text-[#173F40] underline hover:text-teal-700">Return to home</Link>
       </div>
     );
   }
 
   const displayDate = formatDate(order.createdAt);
+  const cancelled = order.status === "Cancelled"; 
 
   return (
     <div className="w-full bg-[#F9F7F2] min-h-screen py-12 px-6 lg:px-12">
       <div className="max-w-7xl mx-auto">
-        
+
         {/* Breadcrumbs */}
         <div className="text-xs text-gray-500 mb-8 flex gap-2">
           <Link to="/cart" className="hover:text-[#173F40]">Cart</Link>
@@ -51,43 +57,58 @@ export default function Confirmation() {
           <span className="text-[#173F40]">Confirmation</span>
         </div>
 
-        {/* Hero Message */}
+        {/* Hero Message (CHANGED: cancelled version) */}
         <div className="mb-10">
           <p className="text-[10px] tracking-widest text-[#173F40] uppercase mb-2">
-            Order Confirmed · #{order.id}
+            {cancelled ? "Order Cancelled" : "Order Confirmed"} · #{order.id}
           </p>
           <h1 className="text-4xl lg:text-5xl font-serif text-[#173F40] mb-3">
-            A little coast is coming your way.
+            {cancelled ? "Your order has been cancelled." : "A little coast is coming your way."}
           </h1>
           <p className="text-sm text-gray-600 mb-1">
-            Thank you, {order.customerName}. We're getting your treasures ready for their new home.
+            {cancelled
+              ? "Your treasures are back on the shelf. We hope to see you again soon."
+              : `Thank you, ${order.customerName}. We're getting your treasures ready for their new home.`}
           </p>
-          <p className="text-xs text-gray-500">
-            A confirmation has been sent to {order.customerEmail}.
-          </p>
+          {/* CHANGED: no email is sent yet, so this no longer claims one was */}
+          {!cancelled && (
+            <p className="text-xs text-gray-500">
+              Keep your order number. You can{" "}
+              <Link to="/orders/lookup" className="underline underline-offset-2 hover:text-[#173F40]">look up this order</Link>{" "}
+              any time with it and {order.customerEmail}.
+            </p>
+          )}
         </div>
 
-        {/* Progress Bar */}
-        <div className="bg-[#E2EBE9] p-6 lg:p-8 rounded-sm mb-12">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="flex flex-col border-t-2 border-[#173F40] pt-4">
-              <span className="text-[10px] text-[#173F40] mb-1">01 Confirmed</span>
-              <span className="text-xs font-medium text-[#173F40]">{displayDate}</span>
-            </div>
-            <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
-              <span className="text-[10px] text-gray-500 mb-1">02 Preparing</span>
-              <span className="text-xs text-gray-500">Packed with a little care</span>
-            </div>
-            <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
-              <span className="text-[10px] text-gray-500 mb-1">03 On its way</span>
-              <span className="text-xs text-gray-500">We'll email your tracking link</span>
-            </div>
-            <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
-              <span className="text-[10px] text-gray-500 mb-1">04 At your door</span>
-              <span className="text-xs text-gray-500">{order.estimatedDelivery}</span>
+        {/* Progress Bar (CHANGED: replaced by a notice when cancelled) */}
+        {cancelled ? (
+          <div className="bg-[#E2EBE9] p-6 lg:p-8 rounded-sm mb-12">
+            <p className="text-sm text-[#173F40]">
+              This order was cancelled{order.cancelledAt ? ` on ${formatDate(order.cancelledAt)}` : ""}.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-[#E2EBE9] p-6 lg:p-8 rounded-sm mb-12">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              <div className="flex flex-col border-t-2 border-[#173F40] pt-4">
+                <span className="text-[10px] text-[#173F40] mb-1">01 Confirmed</span>
+                <span className="text-xs font-medium text-[#173F40]">{displayDate}</span>
+              </div>
+              <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
+                <span className="text-[10px] text-gray-500 mb-1">02 Preparing</span>
+                <span className="text-xs text-gray-500">Packed with a little care</span>
+              </div>
+              <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
+                <span className="text-[10px] text-gray-500 mb-1">03 On its way</span>
+                <span className="text-xs text-gray-500">Check back here for updates</span>
+              </div>
+              <div className="flex flex-col border-t-2 border-[#173F40]/20 pt-4">
+                <span className="text-[10px] text-gray-500 mb-1">04 At your door</span>
+                <span className="text-xs text-gray-500">{order.estimatedDelivery}</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Left Side */}
@@ -129,9 +150,18 @@ export default function Confirmation() {
                 <div>
                   <h3 className="font-medium text-[#173F40] mb-2">Shipping method</h3>
                   <p>{order.shippingMethod}</p>
-                  <p>Estimated {order.estimatedDelivery}</p>
+                  {!cancelled && <p>Estimated {order.estimatedDelivery}</p>}
                 </div>
               </div>
+
+              {/* CHANGED: cancel option, only shown while the order is still "Confirmed" */}
+              <CancelOrderButton order={order} onCancelled={setOrder} />
+              {!order.canCancel && !cancelled && (
+                <p className="text-xs text-gray-500 mt-6">
+                  Orders can only be cancelled before we start preparing them.{" "}
+                  <Link to="/contact" className="underline underline-offset-2 hover:text-[#173F40]">Contact us</Link> if you need a hand.
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-6 pt-4">
@@ -151,12 +181,14 @@ export default function Confirmation() {
                 <div className="flex justify-between"><span>Tax</span><span className="text-[#173F40]">${order.tax.toFixed(2)}</span></div>
               </div>
               <div className="flex justify-between items-center mb-4">
-                <span className="text-lg font-serif text-[#173F40]">Total paid</span>
+                <span className="text-lg font-serif text-[#173F40]">{cancelled ? "Order total" : "Total paid"}</span>
                 <span className="text-lg font-medium text-[#173F40]">${order.total.toFixed(2)}</span>
               </div>
-              <p className="text-[10px] text-gray-500 text-right mb-6">
-                USD · Paid with Visa ending in {order.paymentLast4 || "****"}
-              </p>
+              {!cancelled && (
+                <p className="text-[10px] text-gray-500 text-right mb-6">
+                  USD · Paid with Visa ending in {order.paymentLast4 || "****"}
+                </p>
+              )}
             </div>
 
             <div className="mt-10">

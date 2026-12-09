@@ -17,7 +17,7 @@ export async function stats(req, res) {
   });
 
   const [[sales], [inventory], byStatus, daily, best, recentOrders] = await Promise.all([
-    Order.aggregate([{ $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } }]),
+    Order.aggregate([{ $match: { status: { $ne: 'Cancelled' } } }, { $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } }]),
     Product.aggregate([
       {
         $group: {
@@ -30,10 +30,11 @@ export async function stats(req, res) {
     ]),
     Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     Order.aggregate([
-      { $match: { createdAt: { $gte: new Date(Date.now() - 8 * 86400000) } } },
+      { $match: { status: { $ne: 'Cancelled' }, createdAt: { $gte: new Date(Date.now() - 8 * 86400000) } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: tz } }, revenue: { $sum: '$total' } } },
     ]),
     Order.aggregate([
+      { $match: { status: { $ne: 'Cancelled' } } },
       { $unwind: '$items' },
       {
         $group: {

@@ -22,6 +22,9 @@ import AccountLayout from "./components/account/AccountLayout";
 import Orders from "./pages/account/Orders";
 import Profile from "./pages/account/Profile";
 
+// Order Pages
+import OrderLookup from "./pages/OrderLookup";
+
 // Admin Pages
 import AdminLogin from "./pages/admin/AdminLogin";
 import Dashboard from "./pages/admin/Dashboard";
@@ -49,6 +52,7 @@ function App() {
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/checkout/confirmation/:orderId" element={<Confirmation />} />
+              <Route path="/orders/lookup" element={<OrderLookup/>} />
 
               <Route path="/account" element={<AccountLayout />}>
                 <Route index element={<Orders />} />
