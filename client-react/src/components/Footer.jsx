@@ -31,7 +31,7 @@ export default function Footer() {
           <div>
             <h4 className="text-sm font-medium mb-3 md:mb-4">Need a hand?</h4>
             <ul className="flex flex-col gap-2.5 md:gap-3 text-sm text-gray-300">
-              <li><Link to="/contact" className="hover:text-white transition-colors">Contact</Link></li>
+              <li><Link to="/orders/lookup" className="hover:text-white transition-colors">Track Your Order</Link></li>
               <li><Link to="/shipping" className="hover:text-white transition-colors">Shipping & returns</Link></li>
               <li><Link to="/care" className="hover:text-white transition-colors">Product care</Link></li>
               <li><Link to="/faqs" className="hover:text-white transition-colors">FAQs</Link></li>

@@ -28,4 +28,10 @@ export const env = {
   clientUrls: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()),
   cookieSameSite: process.env.COOKIE_SAMESITE || 'lax',
   allowMockPayments: process.env.ALLOW_MOCK_PAYMENTS === 'true',
+  // Email (Resend). Without a key, emails are skipped and only logged.
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  emailFrom: process.env.EMAIL_FROM || 'Oceanic Treasures <onboarding@resend.dev>',
+  emailReplyTo: process.env.EMAIL_REPLY_TO || '',
+  // Public address of the shop, used for links inside emails
+  siteUrl: (process.env.SITE_URL || (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0]).trim().replace(/\/$/, ''),
 };

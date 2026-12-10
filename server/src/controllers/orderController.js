@@ -4,6 +4,7 @@ import { nextSeq } from '../models/Counter.js';
 import { HttpError, str, emailOk } from '../utils/http.js';
 import { resolveShipping, estimateDelivery, toCents, toDollars, TAX_RATE } from '../utils/pricing.js';
 import { chargeCustomer } from '../utils/payments.js';
+import { sendOrderConfirmation, sendOrderCancelled } from '../utils/email.js';
 import { ORDER_COOKIE, setOrderCookie, verifyToken } from '../utils/tokens.js';
 
 // Atomic stock changes: only succeed while enough stock remains (prevents double-selling)
@@ -84,6 +85,7 @@ export async function checkout(req, res) {
     });
 
     setOrderCookie(res, order.id);
+    sendOrderConfirmation(order); // not awaited: a slow or failed email never delays or breaks the order
     res.status(201).json({ success: true, orderId: order.id });
   } catch (err) {
     await Promise.all(reserved.map(([id, qty]) => release(id, qty)));
@@ -147,6 +149,7 @@ async function cancelAndRestock(orderId, allowedFrom) {
   );
   if (!order) return null;
   await Promise.all(order.items.map((i) => release(i.id, i.quantity)));
+  sendOrderCancelled(order);
   return order;
 }
 

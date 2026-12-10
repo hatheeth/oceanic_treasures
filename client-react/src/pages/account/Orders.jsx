@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
-import CancelOrderButton from "../../components/orders/CancelOrderButton"; // CHANGED
+import CancelOrderButton from "../../components/orders/CancelOrderButton";
 
 // Helper to format ISO date → "25 November 2024"
 const formatDate = (iso) => {
@@ -14,7 +14,6 @@ const formatDate = (iso) => {
   });
 };
 
-// CHANGED: one place for the status messages, now including Cancelled
 const STATUS_COPY = {
   Confirmed: ["A little care before it leaves.", "We're carefully packing your treasures."],
   Preparing: ["Packed with a little care.", "Your treasures are being wrapped."],
@@ -23,10 +22,28 @@ const STATUS_COPY = {
   Cancelled: ["This order was cancelled.", "Your items are back on the shelf."],
 };
 
+// CHANGED: badge colours follow the order's progress
+const STATUS_STYLE = {
+  Confirmed: "bg-[#F4EFE6] text-[#9A7B4F]",
+  Preparing: "bg-[#F4EFE6] text-[#9A7B4F]",
+  "On its way": "bg-[#E2EBE9] text-[#173F40]",
+  "At your door": "bg-[#173F40] text-white",
+  Cancelled: "bg-gray-100 text-gray-500",
+};
+
+// CHANGED: the filters, each defined by which statuses it covers
+const FILTERS = [
+  { key: "all", label: "All orders", match: () => true },
+  { key: "active", label: "In progress", match: (o) => ["Confirmed", "Preparing", "On its way"].includes(o.status) },
+  { key: "delivered", label: "Delivered", match: (o) => o.status === "At your door" },
+  { key: "cancelled", label: "Cancelled", match: (o) => o.status === "Cancelled" },
+];
+
 export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all"); // CHANGED
 
   useEffect(() => {
     api("/orders/mine")
@@ -35,7 +52,6 @@ export default function Orders() {
       .finally(() => setLoading(false));
   }, []);
 
-  // CHANGED: swap the cancelled order into the list without reloading
   const handleCancelled = (updated) =>
     setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
 
@@ -64,37 +80,60 @@ export default function Orders() {
     );
   }
 
+  // CHANGED: counts per filter, only show chips that have orders, and fall back to "all"
+  // if the selected group becomes empty (for example after cancelling the last open order)
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.key, orders.filter(f.match).length]));
+  const chips = FILTERS.filter((f) => f.key === "all" || counts[f.key] > 0);
+  const current = filter === "all" || counts[filter] > 0 ? filter : "all";
+  const visible = orders.filter(FILTERS.find((f) => f.key === current).match);
+
+  const chipClass = (active) =>
+    `px-5 py-2 rounded-full text-xs font-medium border transition-colors ${
+      active
+        ? "bg-[#173F40] text-white border-[#173F40]"
+        : "bg-white text-[#173F40] border-gray-300 hover:border-[#173F40]"
+    }`;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-serif text-[#173F40]">Order history</h2>
-        <select className="border border-gray-300 rounded-sm px-4 py-2 text-sm bg-white text-gray-600 focus:outline-none">
-          <option>All orders</option>
-        </select>
+      {/* CHANGED: heading + count, with chips instead of the dropdown */}
+      <div>
+        <h2 className="text-2xl font-serif text-[#173F40] mb-1">Order history</h2>
+        <p className="text-xs text-gray-500 mb-5">
+          {visible.length} {visible.length === 1 ? "order" : "orders"}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {chips.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              aria-pressed={current === f.key}
+              className={chipClass(current === f.key)}
+            >
+              {f.label} · {counts[f.key]}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {orders.map((order) => {
+      {visible.map((order) => {
         const displayDate = formatDate(order.createdAt);
         const cancelled = order.status === "Cancelled";
         const [title, subtitle] = STATUS_COPY[order.status] || STATUS_COPY["At your door"];
-        // CHANGED: this page exists (the old /account/orders/:id route doesn't)
         const orderLink = `/checkout/confirmation/${order.id}`;
 
         return (
           <div key={order.id} className="border border-gray-200 rounded-sm bg-white overflow-hidden">
-            <div className="bg-[#E2EBE9]/50 px-6 py-3 flex items-center justify-between text-xs text-[#173F40] border-b border-gray-200">
-              <div className="flex items-center gap-8">
+            <div className="bg-[#E2EBE9]/50 px-6 py-3 flex flex-wrap items-center justify-between gap-y-2 text-xs text-[#173F40] border-b border-gray-200">
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
                 <span className="font-medium">ORDER {order.id}</span>
                 <span className="text-gray-500">{displayDate}</span>
                 <span className="text-gray-500">{order.items.length} Items</span>
                 <span className={`font-medium ${cancelled ? "line-through text-gray-400" : ""}`}>${order.total.toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-4">
-                <span
-                  className={`px-3 py-1 rounded-sm text-[10px] font-medium ${
-                    cancelled ? "bg-gray-100 text-gray-500" : "bg-[#F4EFE6] text-[#9A7B4F]"
-                  }`}
-                >
+                <span className={`px-3 py-1 rounded-sm text-[10px] font-medium ${STATUS_STYLE[order.status] || STATUS_STYLE.Confirmed}`}>
                   {order.status}
                 </span>
                 <Link to={orderLink} className="flex items-center gap-1 hover:text-teal-700 underline underline-offset-4">
@@ -114,8 +153,6 @@ export default function Orders() {
               <div className="flex-1">
                 <h3 className="text-lg font-serif text-[#173F40]">{title}</h3>
                 <p className="text-xs text-gray-500 mt-1">{subtitle}</p>
-
-                {/* CHANGED: only shown while the order is still "Confirmed" */}
                 <CancelOrderButton order={order} onCancelled={handleCancelled} />
               </div>
             </div>
