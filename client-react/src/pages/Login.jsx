@@ -122,6 +122,13 @@ export default function Login() {
         </Link>
       </div>
 
+      <div className="mt-4   text-center text-xs text-gray-600">
+        Continue As a Guest{" "}
+        <Link to="/" className="text-[#173F40] underline underline-offset-4 hover:text-teal-700 font-medium">
+          Click Here
+        </Link>
+      </div>
+
       {/* Bottom Editorial Text */}
       <div className="mt-10 pt-6 border-t border-gray-200">
         <h3 className="text-lg font-serif text-[#173F40] mb-2">Your own little corner of the coast.</h3>
@@ -129,6 +136,8 @@ export default function Login() {
           Save your favourites, view past orders, and enjoy a smoother checkout next time.
         </p>
       </div>
+
+
 
     </AuthLayout>
   );

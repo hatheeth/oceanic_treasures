@@ -164,6 +164,13 @@ export default function Signup() {
         </Link>
       </div>
 
+      <div className="mt-3   text-center text-xs text-gray-600">
+        Continue As a Guest{" "}
+        <Link to="/" className="text-[#173F40] underline underline-offset-4 hover:text-teal-700 font-medium">
+          Click Here
+        </Link>
+      </div>
+
     </AuthLayout>
   );
 }
