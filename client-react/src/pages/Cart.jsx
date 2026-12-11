@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useProducts } from "../context/ProductsContext";
+import { useEffect } from "react";
 
 export default function Cart() {
   const { cart, removeFromCart, updateQuantity, cartSubtotal, cartCount, isLoaded } = useCart();
