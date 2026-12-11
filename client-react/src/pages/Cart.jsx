@@ -1,10 +1,12 @@
 // src/pages/Cart.jsx
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { useProducts } from "../context/ProductsContext";
 
 export default function Cart() {
   const { cart, removeFromCart, updateQuantity, cartSubtotal, cartCount, isLoaded } = useCart();
-
+  const { refresh } = useProducts();
+  useEffect(() => { refresh(); }, [refresh]);
   if (!isLoaded) return null;
 
   if (cart.length === 0) {
@@ -22,7 +24,7 @@ export default function Cart() {
   return (
     <main className="w-full bg-[#F9F7F2] min-h-screen py-12 px-6 lg:px-12">
       <div className="max-w-7xl mx-auto">
-        
+
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-4">
           <div>
@@ -45,10 +47,10 @@ export default function Cart() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 lg:gap-8">
-          
+
           {/* Left Side: Cart Items */}
           <div className="lg:col-span-2">
-            
+
             {/* Table Headers */}
             <div className="hidden md:grid grid-cols-12 gap-4 border-b border-gray-300 pb-3 mb-6 text-[10px] tracking-widest text-gray-500 uppercase">
               <div className="col-span-6">Product</div>
@@ -60,7 +62,7 @@ export default function Cart() {
             <div className="flex flex-col">
               {cart.map((item) => (
                 <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center border-b border-gray-200 py-6">
-                  
+
                   <div className="col-span-6 flex gap-4">
                     <div className="relative w-24 h-24 bg-[#F4EFE6] rounded-sm overflow-hidden flex-shrink-0">
                       <img src={item.images[0]} alt={item.name} className="absolute inset-0 w-full h-full object-cover" />

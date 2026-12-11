@@ -5,6 +5,7 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import CheckoutInput from "../components/checkout/CheckoutInput";
+import { useProducts } from "../context/ProductsContext";
 
 export default function Checkout() {
   const { cart, cartSubtotal, cartCount, isLoaded, clearCart } = useCart();
@@ -12,6 +13,9 @@ export default function Checkout() {
   const navigate = useNavigate();
   const SHIPPING_COST = 6;
   const TAX_RATE = 0.08;
+
+  const { refresh } = useProducts();
+  useEffect(() => { refresh(); }, [refresh]);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState("");
