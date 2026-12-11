@@ -14,6 +14,19 @@ const formatDate = (iso) => {
 };
 
 const STATUSES = ["Confirmed", "Preparing", "On its way", "At your door"];
+// CHANGED: the server only allows cancelling until the parcel is on its way
+const CANCELLABLE_FROM = ["Confirmed", "Preparing"];
+// CHANGED: filter list includes Cancelled
+const FILTER_OPTIONS = [...STATUSES, "Cancelled"];
+
+// CHANGED: badge colours in one place
+const STATUS_STYLE = {
+  Confirmed: "bg-[#F4EFE6] text-[#9A7B4F]",
+  Preparing: "bg-[#E2EBE9] text-[#173F40]",
+  "On its way": "bg-blue-50 text-blue-700",
+  "At your door": "bg-green-50 text-green-700",
+  Cancelled: "bg-gray-100 text-gray-500",
+};
 
 export default function OrdersList() {
   const [orders, setOrders] = useState([]);
@@ -33,16 +46,22 @@ export default function OrdersList() {
 
   // Update status via PATCH
   const handleStatusChange = async (id, newStatus) => {
+    // CHANGED: cancelling restocks the items and can't be undone, so ask first
+    if (
+      newStatus === "Cancelled" &&
+      !window.confirm("Cancel this order? The items go back in stock and this can't be undone.")
+    ) {
+      return;
+    }
+
     setUpdatingId(id);
     try {
       const updated = await api(`/orders/${id}/status`, {
         method: "PATCH",
         body: { status: newStatus },
       });
-    
-      setOrders((prev) =>
-        prev.map((o) => (o.id === id ? { ...o, status: updated.status } : o))
-      );
+      // CHANGED: use the full updated order (includes cancelledAt and canCancel)
+      setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
     } catch (err) {
       alert("Failed to update status: " + err.message);
     } finally {
@@ -52,12 +71,12 @@ export default function OrdersList() {
 
   // Client-side filtering
   const filteredOrders = orders.filter((order) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customerEmail?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus =
-      statusFilter === "All statuses" || order.status === statusFilter;
+      order.id.toLowerCase().includes(q) ||
+      order.customerName?.toLowerCase().includes(q) ||
+      order.customerEmail?.toLowerCase().includes(q);
+    const matchesStatus = statusFilter === "All statuses" || order.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -102,7 +121,7 @@ export default function OrdersList() {
             className="flex-1 md:flex-none border border-gray-300 rounded-sm px-3 py-2 text-sm bg-white text-gray-600 focus:outline-none"
           >
             <option>All statuses</option>
-            {STATUSES.map((s) => (
+            {FILTER_OPTIONS.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -131,47 +150,58 @@ export default function OrdersList() {
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 font-medium text-[#173F40]">
-                      <Link to={`/admin/orders/${order.id}`} className="hover:text-teal-700 underline underline-offset-4">
-                        #{order.id}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="font-medium">{order.customerName}</p>
-                      <p className="text-[10px] text-gray-400">{order.customerEmail}</p>
-                    </td>
-                    <td className="px-6 py-4 text-xs">{formatDate(order.createdAt)}</td>
-                    <td className="px-6 py-4 text-xs">${order.total.toFixed(2)}</td>
-                    <td className="px-6 py-4">
-                      <select
-                        value={order.status}
-                        disabled={updatingId === order.id}
-                        onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                        className={`text-xs px-2 py-1 rounded-sm border-none focus:ring-0 cursor-pointer
-                          ${order.status === "Confirmed" ? "bg-[#F4EFE6] text-[#9A7B4F]" : ""}
-                          ${order.status === "Preparing" ? "bg-[#E2EBE9] text-[#173F40]" : ""}
-                          ${order.status === "On its way" ? "bg-blue-50 text-blue-700" : ""}
-                          ${order.status === "At your door" ? "bg-green-50 text-green-700" : ""}
-                          ${updatingId === order.id ? "opacity-50" : ""}
-                        `}
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <Link
-                        to={`/admin/orders/${order.id}`}
-                        className="text-xs text-[#173F40] underline underline-offset-4 hover:text-teal-700"
-                      >
-                        View ↗
-                      </Link>
-                    </td>
-                  </tr>
-                ))
+                filteredOrders.map((order) => {
+                  const cancelled = order.status === "Cancelled";
+                  // CHANGED: "Cancelled" is only offered while the server would accept it
+                  const options = CANCELLABLE_FROM.includes(order.status) ? [...STATUSES, "Cancelled"] : STATUSES;
+
+                  return (
+                    <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 font-medium text-[#173F40]">
+                        <Link to={`/admin/orders/${order.id}`} className="hover:text-teal-700 underline underline-offset-4">
+                          #{order.id}
+                        </Link>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="font-medium">{order.customerName}</p>
+                        <p className="text-[10px] text-gray-400">{order.customerEmail}</p>
+                      </td>
+                      <td className="px-6 py-4 text-xs">{formatDate(order.createdAt)}</td>
+                      <td className={`px-6 py-4 text-xs ${cancelled ? "line-through text-gray-400" : ""}`}>
+                        ${order.total.toFixed(2)}
+                      </td>
+                      <td className="px-6 py-4">
+                        {cancelled ? (
+                          // CHANGED: cancelled orders are locked, so show a badge instead of a dropdown
+                          <span className={`inline-block text-xs px-2 py-1 rounded-sm ${STATUS_STYLE.Cancelled}`}>
+                            Cancelled
+                          </span>
+                        ) : (
+                          <select
+                            value={order.status}
+                            disabled={updatingId === order.id}
+                            onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                            className={`text-xs px-2 py-1 rounded-sm border-none focus:ring-0 cursor-pointer ${
+                              STATUS_STYLE[order.status] || ""
+                            } ${updatingId === order.id ? "opacity-50" : ""}`}
+                          >
+                            {options.map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <Link
+                          to={`/admin/orders/${order.id}`}
+                          className="text-xs text-[#173F40] underline underline-offset-4 hover:text-teal-700"
+                        >
+                          View ↗
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
