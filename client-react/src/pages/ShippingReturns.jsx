@@ -1,13 +1,28 @@
 // src/pages/ShippingReturns.jsx
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../lib/api";
 import InfoPage, { Section, List, Todo } from "../components/InfoPage";
 
 export default function ShippingReturns() {
+  const [methods, setMethods] = useState([]);
+  useEffect(() => {
+    api("/shipping").then((d) => setMethods(d.methods)).catch(() => {});
+  }, []);
+
   return (
     <InfoPage title="Shipping & returns" intro="Every piece is wrapped by hand and sent with care. Here's what to expect.">
       <Section title="Delivery">
         <List>
-          <li>Standard delivery is $6.00, with an estimated delivery of 3 to 5 days after dispatch.</li>
+          {methods.length > 0 ? (
+            methods.map((m) => (
+              <li key={m.id}>
+                {m.label} is ${m.price.toFixed(2)}, with an estimated delivery of {m.minDays} to {m.maxDays} days after dispatch.
+              </li>
+            ))
+          ) : (
+            <li>Delivery options and prices are shown at checkout.</li>
+          )}
           <li>Taxes are added at checkout, and you'll see the full total before you place your order.</li>
           <li>We currently deliver to: <Todo>list the countries you ship to</Todo>.</li>
         </List>

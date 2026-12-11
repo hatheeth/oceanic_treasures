@@ -2,7 +2,7 @@ import Order, { STATUSES } from '../models/Order.js';
 import Product from '../models/Product.js';
 import { nextSeq } from '../models/Counter.js';
 import { HttpError, str, emailOk } from '../utils/http.js';
-import { resolveShipping, estimateDelivery, toCents, toDollars, TAX_RATE } from '../utils/pricing.js';
+import { resolveShipping, estimateDelivery, listShippingMethods, toCents, toDollars, TAX_RATE } from '../utils/pricing.js';
 import { chargeCustomer } from '../utils/payments.js';
 import { sendOrderConfirmation, sendOrderCancelled } from '../utils/email.js';
 import { ORDER_COOKIE, setOrderCookie, verifyToken } from '../utils/tokens.js';
@@ -91,6 +91,11 @@ export async function checkout(req, res) {
     await Promise.all(reserved.map(([id, qty]) => release(id, qty)));
     throw err;
   }
+}
+
+// Single source of truth for the checkout page: shipping prices, estimates and the tax rate
+export function shippingOptions(req, res) {
+  res.json({ taxRate: TAX_RATE, methods: listShippingMethods() });
 }
 
 export async function listOrders(req, res) {

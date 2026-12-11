@@ -177,7 +177,7 @@ export default function Confirmation() {
               <h2 className="text-2xl font-serif text-[#173F40] mb-6">Order summary</h2>
               <div className="flex flex-col gap-3 text-sm text-gray-600 mb-6 border-b border-[#173F40]/10 pb-6">
                 <div className="flex justify-between"><span>Subtotal</span><span className="text-[#173F40]">${order.subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>Standard shipping</span><span className="text-[#173F40]">${order.shipping.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>{order.shippingMethod}</span><span className="text-[#173F40]">${order.shipping.toFixed(2)}</span></div>
                 <div className="flex justify-between"><span>Tax</span><span className="text-[#173F40]">${order.tax.toFixed(2)}</span></div>
               </div>
               <div className="flex justify-between items-center mb-4">

@@ -11,11 +11,24 @@ export default function Checkout() {
   const { cart, cartSubtotal, cartCount, isLoaded, clearCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const SHIPPING_COST = 6;
-  const TAX_RATE = 0.08;
 
   const { refresh } = useProducts();
   useEffect(() => { refresh(); }, [refresh]);
+
+  // CHANGED: shipping options and the tax rate come from the server (GET /api/shipping),
+  // so this page can never disagree with the order the server creates.
+  const [shipping, setShipping] = useState(null);
+  const [shippingFailed, setShippingFailed] = useState(false);
+  const [methodId, setMethodId] = useState("standard");
+
+  useEffect(() => {
+    api("/shipping")
+      .then((data) => {
+        setShipping(data);
+        setMethodId((current) => (data.methods.some((m) => m.id === current) ? current : data.methods[0]?.id));
+      })
+      .catch(() => setShippingFailed(true));
+  }, []);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +37,6 @@ export default function Checkout() {
   const [formData, setFormData] = useState({
     email: "", firstName: "", lastName: "", street: "", apartment: "", city: "", state: "", zip: "", phone: ""
   });
-
 
   useEffect(() => {
     if (user) {
@@ -52,7 +64,6 @@ export default function Checkout() {
     setIsProcessing(true);
 
     try {
-
       if (user && saveAsDefault) {
         try {
           await api("/auth/me", {
@@ -60,11 +71,11 @@ export default function Checkout() {
             body: { address: { street: formData.street, apartment: formData.apartment, city: formData.city, state: formData.state, zip: formData.zip, country: "United States" } },
           });
         } catch {
-
+          /* not critical, carry on with the order */
         }
       }
 
-      // 2. Send ONLY id and quantity to the backend (never prices!)
+      // Send ONLY ids, quantities and the chosen method (never prices!)
       const payload = {
         cart: cart.map((item) => ({ id: item.id, quantity: item.quantity })),
         customer: {
@@ -78,12 +89,10 @@ export default function Checkout() {
           zip: formData.zip,
           country: "United States",
         },
-        shippingMethod: "standard",
+        shippingMethod: methodId, // CHANGED: the customer's choice, not a fixed "standard"
       };
 
-
       const data = await api("/checkout", { method: "POST", body: payload });
-
 
       navigate(`/checkout/confirmation/${data.orderId}`);
       clearCart();
@@ -95,8 +104,12 @@ export default function Checkout() {
     }
   };
 
-  const estimatedTax = Math.round(cartSubtotal * TAX_RATE * 100) / 100;
-  const estimatedTotal = cartSubtotal + SHIPPING_COST + estimatedTax;
+  // CHANGED: totals use the selected method and the server's tax rate (tax is on the subtotal only)
+  const method = shipping?.methods.find((m) => m.id === methodId);
+  const ready = !!method;
+  const shippingCost = method?.price ?? 0;
+  const estimatedTax = Math.round(cartSubtotal * (shipping?.taxRate ?? 0) * 100) / 100;
+  const estimatedTotal = cartSubtotal + shippingCost + estimatedTax;
 
   if (!isLoaded) return null;
   if (cart.length === 0) return <div className="p-24 text-center">Your bag is empty.</div>;
@@ -134,6 +147,40 @@ export default function Checkout() {
               </div>
             </div>
 
+            {/* 03. Shipping method (CHANGED: new) */}
+            <div className="flex flex-col gap-4">
+              <h2 className="text-sm font-medium text-[#173F40]">03 Shipping method</h2>
+              {shippingFailed ? (
+                <p className="bg-red-50 text-red-600 text-sm p-4 rounded-sm">
+                  We couldn't load the delivery options. Please refresh the page.
+                </p>
+              ) : !shipping ? (
+                <p className="text-sm text-gray-500">Loading delivery options…</p>
+              ) : (
+                shipping.methods.map((m) => (
+                  <label
+                    key={m.id}
+                    className={`flex items-center gap-4 border rounded-sm p-4 cursor-pointer transition-colors ${
+                      methodId === m.id ? "border-[#173F40] bg-white" : "border-gray-300 hover:border-[#173F40]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shippingMethod"
+                      value={m.id}
+                      checked={methodId === m.id}
+                      onChange={() => setMethodId(m.id)}
+                      className="accent-[#173F40]"
+                    />
+                    <span className="flex-1">
+                      <span className="block text-sm font-medium text-[#173F40]">{m.label}</span>
+                      <span className="block text-xs text-gray-500">Estimated {m.estimate}</span>
+                    </span>
+                    <span className="text-sm text-[#173F40]">${m.price.toFixed(2)}</span>
+                  </label>
+                ))
+              )}
+            </div>
 
             {user && (
               <label className="flex items-center gap-2 text-xs text-gray-600">
@@ -143,14 +190,17 @@ export default function Checkout() {
             )}
 
             {/* Submit */}
-            <button type="submit" disabled={isProcessing} className={`w-full bg-[#173F40] text-white py-4 ${isProcessing ? "opacity-70" : "hover:bg-teal-900"}`}>
+            <button
+              type="submit"
+              disabled={isProcessing || !ready}
+              className={`w-full bg-[#173F40] text-white py-4 ${isProcessing || !ready ? "opacity-70 cursor-not-allowed" : "hover:bg-teal-900"}`}
+            >
               {isProcessing ? "Processing..." : "Review and place order →"}
             </button>
           </form>
 
-
           <aside className="lg:col-span-5 relative">
-            <div className="bg-[#E2EBE9] p-8 rounded-sm sticky top-24">
+            <div className="bg-[#E2EBE9] p-8 rounded-sm lg:sticky lg:top-24">
               <h2 className="text-2xl font-serif text-[#173F40] mb-1">Your treasures</h2>
               <p className="text-xs text-gray-600 mb-6">
                 {cartCount} {cartCount === 1 ? "item" : "items"} ·{" "}
@@ -182,18 +232,18 @@ export default function Checkout() {
                   <span className="text-[#173F40]">${cartSubtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shipping · Standard delivery</span>
-                  <span className="text-[#173F40]">${SHIPPING_COST.toFixed(2)}</span>
+                  <span>Shipping{method ? ` · ${method.label}` : ""}</span>
+                  <span className="text-[#173F40]">{ready ? `$${shippingCost.toFixed(2)}` : "—"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Taxes (estimated)</span>
-                  <span className="text-[#173F40]">${estimatedTax.toFixed(2)}</span>
+                  <span className="text-[#173F40]">{ready ? `$${estimatedTax.toFixed(2)}` : "—"}</span>
                 </div>
               </div>
 
               <div className="flex justify-between items-center pt-6">
                 <span className="text-lg font-serif text-[#173F40]">Estimated total</span>
-                <span className="text-xl font-medium text-[#173F40]">${estimatedTotal.toFixed(2)}</span>
+                <span className="text-xl font-medium text-[#173F40]">{ready ? `$${estimatedTotal.toFixed(2)}` : "—"}</span>
               </div>
               <p className="text-[10px] text-gray-500 mt-4">USD · Final total is confirmed when you place your order.</p>
             </div>

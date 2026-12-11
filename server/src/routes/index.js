@@ -15,6 +15,7 @@ const lookupLimit = limiter(15, 60 * 60 * 1000);
 const cancelLimit = limiter(10, 60 * 60 * 1000);
 
 router.get('/health', (req, res) => res.json({ ok: true }));
+router.get('/shipping', orders.shippingOptions);
 
 // Auth
 router.post('/auth/register', authLimit, auth.register);

@@ -21,3 +21,15 @@ export function estimateDelivery(method, from = new Date()) {
     day: 'numeric', month: 'short', year: 'numeric',
   })}`;
 }
+
+// What the checkout page needs: one entry per method, with prices in dollars and a delivery estimate
+export function listShippingMethods(from = new Date()) {
+  return Object.entries(SHIPPING_METHODS).map(([id, m]) => ({
+    id,
+    label: m.label,
+    price: toDollars(m.cents),
+    minDays: m.minDays,
+    maxDays: m.maxDays,
+    estimate: estimateDelivery(m, from),
+  }));
+}
