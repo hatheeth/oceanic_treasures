@@ -20,6 +20,7 @@ try {
 }
 
 export const env = {
+  trustProxy: Number(process.env.TRUST_PROXY) || 1,
   storeTimezone,
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT) || 5000,
